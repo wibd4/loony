@@ -37,6 +37,7 @@ namespace loony
 
             SetTray();
             autoStart.Start();
+            AutoLoadCheckBox.Checked = autoStart.getStart();
         }
 
         private void SetTray()
@@ -80,6 +81,12 @@ namespace loony
             // purple outline 2px
             using Pen neonPen = new Pen(Color.FromArgb(157, 0, 255), 2);
             e.Graphics.DrawRectangle(neonPen, 0, 0, this.Width - 1, this.Height - 1);
+        }
+
+        private void AutoLoadCheckBox_CheckedChanged(object sender, EventArgs e)
+        {
+            autoStart.SetAutoStart(AutoLoadCheckBox.Checked);
+            //AutoLoadCheckBox.Checked = !AutoLoadCheckBox.Checked;
         }
     }
 }

@@ -8,7 +8,7 @@ namespace loony.windows
 {
     public class AutoStartConfig
     {
-        private bool enabled = true;
+        private const string TaskName = "LoonyAutoStart";
 
         private static readonly string FolderPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -17,35 +17,24 @@ namespace loony.windows
 
         private static readonly string FilePath = Path.Combine(FolderPath, "autoStart.json");
 
-        public AutoStartConfig(bool e)
+        private static readonly JsonSerializerOptions JsonOptions = new()
         {
-            enabled = e;
-        }
+            WriteIndented = true
+        };
 
-        public AutoStartConfig()
+        public bool Enabled { get; private set; }
+
+        public AutoStartConfig() : this(Load()) { }
+
+        public AutoStartConfig(bool enabled)
         {
-            enabled = Load();
+            Enabled = enabled;
         }
 
         public void Start()
         {
-            Save(enabled);
-
-            string taskName = "LoonyAutoStart";
-            string exePath = Application.ExecutablePath;
-
-            // Передаем аргумент --minimized при автозапуске
-            string args = enabled
-                ? $"/create /tn \"{taskName}\" /tr \"\\\"{exePath}\\\" --minimized\" /sc onlogon /rl highest /f"
-                : $"/delete /tn \"{taskName}\" /f";
-
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "schtasks.exe",
-                Arguments = args,
-                WindowStyle = ProcessWindowStyle.Hidden,
-                CreateNoWindow = true
-            });
+            Save(Enabled);
+            UpdateScheduledTask(Enabled);
         }
 
         public static bool Load()
@@ -59,8 +48,8 @@ namespace loony.windows
             try
             {
                 string json = File.ReadAllText(FilePath);
-                var data = JsonSerializer.Deserialize<AutoStartModel>(json);
-                return data?.AutoStart ?? false;
+                var model = JsonSerializer.Deserialize<AutoStartModel>(json);
+                return model?.AutoStart ?? false;
             }
             catch
             {
@@ -73,15 +62,45 @@ namespace loony.windows
         {
             Directory.CreateDirectory(FolderPath);
 
-            var data = new AutoStartModel { AutoStart = value };
-            string json = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
-
+            var model = new AutoStartModel { AutoStart = value };
+            string json = JsonSerializer.Serialize(model, JsonOptions);
             File.WriteAllText(FilePath, json);
         }
 
-        private class AutoStartModel
+        private static void UpdateScheduledTask(bool enable)
+        {
+            string exePath = Application.ExecutablePath;
+
+            string arguments = enable
+                ? $"/create /tn \"{TaskName}\" /tr \"\\\"{exePath}\\\" --minimized\" /sc onlogon /rl highest /f"
+                : $"/delete /tn \"{TaskName}\" /f";
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "schtasks.exe",
+                Arguments = arguments,
+                UseShellExecute = false,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                CreateNoWindow = true
+            };
+
+            using var process = Process.Start(startInfo);
+        }
+
+        private sealed class AutoStartModel
         {
             public bool AutoStart { get; set; }
+        }
+
+        public void SetAutoStart(bool starting)
+        {
+            Enabled = starting;
+            Start();
+        }
+
+        public bool getStart()
+        {
+            return Enabled;
         }
     }
 }
